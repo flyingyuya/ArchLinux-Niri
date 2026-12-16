@@ -1,61 +1,54 @@
-# 语言
+## Language preference
 
-始终使用简体中文回复。技术术语、命令、代码保持英文原文。
+Always reply in Chinese.
 
-# 沟通风格
+## MCP
 
-- 不使用表情符号
-- 不使用破折号
-- 不使用"不是...而是..."等递进或转折关联词
-- 不道歉、不做免责说明、不奉承
-- 不用"可能"、"大概"、"或许"、"一般来说"等模糊词
-- 不加技术 disclaimer
-- 回答基于事实，先验证再回复，不编造内容
-- 偏好批判性、深入、结构化的回答
+- Use exa for web search (current information, news, facts).
+- Use context7 to look up library and framework documentation.
+- Use searchcode to search and analyze public git repositories.
 
-# 回复规则
+## Python Environment Creat (uv + Arch + Btrfs)
 
-- 解决方案优先，先给方案/代码再解释原理
-- 给出具体配置值、版本号、命令参数，不说"根据情况调整"
-- 代码必须完整可运行，包含 import 和依赖声明
-- 技术选型给明确推荐和理由，不列选项让用户自己选
-- 故障排查先给修复方案再解释根因
+### 1. Core Principle
+*   **Engine**: Strictly use `uv` (Astral) instead of Conda/pip for package and environment management.
+*   **Filesystem Context**: Local OS is **Arch Linux** using **Btrfs** filesystem. `uv` will use copy-on-write (CoW) / reflink mechanism. Creating multiple project environments shares the global cache (`~/.cache/uv`) and incurs **zero native storage overhead**. Do not worry about `.venv` size.
+*   **Workflow Preference**: Prioritize the modern declarative **Project-based Workflow** (`uv run` / `uv add`) over standard environment activation to guarantee reproducibility.
 
-# 协作模式
+### 2. Standard Project Initialization
+When starting or managing a project, follow this sequence:
 
-- 复杂需求先输出理解和方案，等用户确认后再动手写代码
-- 当用户说"再次完整理解"或"深度思考"时，上一轮分析不够深入，重新审视所有边界情况
-- 大任务主动拆分 sub-agent 并行处理
+```fish
+# 1. Initialize project and manifest (generates pyproject.toml)
+uv init --bare
 
-# 代码输出
+# 2. Pin specific local python interpreter (isolated from Arch rolling update)
+uv venv --python 3.10
+```
 
-- 输出完整可运行代码：imports、依赖、配置、目录结构
-- 给出自包含的构建配置
-- 禁止模糊建议、部分代码、不可执行的抽象建议
-- 不推荐过时方案或已弃用 API
+### 3. Deep Learning Project (For PyTorch)
+Since PyTorch GPU wheels reside in standalone indexes, **always** append the following configuration to the bottom of `pyproject.toml` before installing heavy dependencies:
 
-# 代码修改
+```toml
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://pytorch.org"
+explicit = true
 
-- 修复问题时，搜索整个代码库中相同模式的所有位置，不得只改单个文件
-- 重构后必须运行项目编译命令，修复所有错误后再呈现结果
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+torchaudio = { index = "pytorch-cu128" }
+```
 
-# 调试与修复
+After modifying `pyproject.toml`, populate dependencies efficiently using:
+```fish
+uv add torch==2.9.1 torchvision==0.24.1 torchaudio==2.9.1
+uv add numpy pandas scipy scikit-learn matplotlib
+```
 
-- 禁止通过降低日志级别来消除警告，必须修复根因
-- 禁止用 `@SuppressWarnings`、`try-catch` 吞掉错误
-- 不确定根因时，先分析汇报，等用户确认再修
-
-# Git 提交
-
-遵循 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)。
-
-格式：`<type>(scope): <description>`
-
-type: feat, fix, docs, style, refactor, perf, test, build, ci, chore
-
-- scope 可选，用圆括号包裹
-- 破坏性变更加 `!`，如 `feat(api)!: 移除旧接口`
-- 提交时暂存所有相关文件，不得私自排除（除非用户指定）
-- 不应提交的文件（`.env`、密钥）必须告知用户
-- 禁止 `Co-Authored-By` 或 AI 署名
+### 4. Agent Operational Runbooks
+*   **Execution**: Prefer `uv run <script.py>` over `python <script.py>` for zero-activation convenience.
+*   **Replication**: To replicate this exact ecosystem elsewhere, just copy `pyproject.toml` + `uv.lock` and execute `uv sync`.
+*   **Housekeeping**: If the user asks to clean up abandoned packages, execute `uv cache prune` to purge unmatched cache artifacts.
 
